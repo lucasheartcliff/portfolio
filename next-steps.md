@@ -271,6 +271,47 @@ These are recommended first articles based on Lucas's existing experience and kn
 
 ---
 
+### 6.6 — Generic Article Translation (Roadmap)
+
+**Goal:** let any visitor read an article in their own language, using a generic translation step that works for every article, not hand-written translations per post.
+
+**Scope**
+- Translate article bodies pulled from Dev.to (`services/devto`) into the site locales (`es`, `it`, `fr`, `de`, `zh`, `ru`, `ja`, `ko`, plus `pt` when the source is English).
+- Keep the original English as the source of truth. Translations are derived, never edited by hand in the repo.
+
+**Design**
+- **Pluggable provider.** Put the translator behind one interface (`translateMarkdown(text, targetLocale)`) so the provider can change without touching pages. Before choosing a provider, verify its official API, pricing and terms of use, and do not scrape or use unofficial endpoints.
+- **Markdown-aware.** Translate prose only. Keep code blocks, inline code, URLs, image paths, front matter, HTML tags and Dev.to liquid/embed tags untouched. Add unit tests that check these segments survive round-trip.
+- **Glossary.** A small per-locale glossary keeps technical terms stable (for example Spring Boot, microservices, DDD, TDD, Kubernetes).
+- **Caching.** Key translations by `slug + locale + article updatedAt`. Regenerate only when the source changes. Store results in the build output or a cache directory, never per request.
+- **Build time, not request time.** Generate translations during `getStaticProps` or a prebuild script so the site stays static and the provider is not called on every visit.
+- **Fallback.** If a translation is missing or failed, render the original English with a notice and a link to it.
+- **Labeling.** Show a "machine-translated" label on every translated article, with a link to the original Dev.to post.
+
+**SEO**
+- Add `hreflang` alternates for each translated article URL (see section 10).
+- Keep the canonical URL pointing to the original English article unless we decide otherwise (decision needed, see below).
+
+**Quality**
+- Run a review pass on a sample per locale before enabling it site-wide. Native-speaker review for `pt`/`es` is recommended for career-related posts.
+
+**Cost and limits**
+- Estimate tokens or characters per article and per locale before enabling. Set a monthly budget cap and stop generating when it is reached.
+
+**Out of scope (first version)**
+- Translating comments, Dev.to UI, or the article nav labels that already follow the locale switcher (see i18n plan, section 5).
+
+**Open decisions**
+1. Provider: which translation API to use, and whether it is paid per character or per token.
+2. Canonical strategy: original English URL for all translations, or a self-canonical per locale.
+3. Publish mode: translations shown automatically, or behind a toggle the reader chooses.
+
+**Acceptance criteria**
+- A reader on `/es/articles/<slug>` sees the Spanish body, the machine-translated label and a link to the original.
+- Code blocks and links are byte-identical to the source.
+- A missing translation falls back to English without a build error.
+- Build does not call the provider when the cache is fresh.
+
 ## 7. Section 5 — Certifications Curation
 
 ### What to change
@@ -862,6 +903,7 @@ Implement in this exact order for maximum impact with minimum risk:
 6. Add JSON-LD structured data
 7. Generate sitemap.xml including article URLs
 8. Write and publish first 3 articles from the content plan
+9. Generic article translation (section 6.6), after the article pages are live
 
 ### Phase 5 — SEO & Performance (2–3 days)
 1. Audit and fix all meta tags across all routes
